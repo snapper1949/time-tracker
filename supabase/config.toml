@@ -1,0 +1,8 @@
+# Only the settings this app relies on. Deployed by .github/workflows/deploy-backend.yml.
+[functions.qbo]
+# The function checks the user's session itself (works with both legacy and new Supabase keys).
+verify_jwt = false
+
+[functions.qbo-callback]
+# Intuit redirects the browser here after sign-in, without a Supabase token.
+verify_jwt = false

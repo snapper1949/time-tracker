@@ -1,14 +1,14 @@
 // Offline support: try the network first so updates show right away,
 // fall back to the cached copy when offline.
-const CACHE = 'timetracker-v2';
-const FILES = ['./', 'index.html', 'styles.css', 'store.js', 'app.js', 'manifest.webmanifest', 'icon.svg'];
+const CACHE = 'timetracker-v3';
+const FILES = ['./', 'index.html', 'styles.css', 'config.js', 'store.js', 'sync.js', 'app.js', 'cloud-ui.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
   self.clients.claim();
 });
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {

@@ -151,3 +151,16 @@ dialog label.check { display: flex; gap: 8px; align-items: center; color: var(--
   .total .value { font-size: 18px; }
 }
 #invoiceSummary { margin-bottom: 14px; }
+.sidebar { display: flex; flex-direction: column; }
+.project-list { flex: 1; }
+.sidebar-foot { display: flex; align-items: center; justify-content: space-between; padding: 12px 4px 0; border-top: 1px solid var(--line); margin-top: 12px; }
+.sync-status { font-size: 13px; color: var(--muted); }
+.sync-status.error { color: var(--stop); }
+.settings-section { border-top: 1px solid var(--line); padding-top: 12px; margin-bottom: 12px; }
+.settings-section h4 { margin: 0 0 6px; font-size: 15px; }
+.settings-section p { margin: 0 0 10px; }
+.qbo-fields { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 0; margin: 0 0 12px; }
+.qbo-fields legend { font-size: 13px; color: var(--muted); padding: 0 4px; }
+.badge { font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 1px 5px; align-self: center; }
+.export-msg { text-align: right; margin-top: 8px; }
+@media (max-width: 759px) { .sidebar { min-height: 100vh; } }

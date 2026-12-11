@@ -111,7 +111,7 @@
       list.forEach((s) => {
         const li = document.createElement('li');
         li.className = 'session' + (s.end ? '' : ' live');
-        li.innerHTML = `<span class="range">${timeStr(s.start)} – ${s.end ? timeStr(s.end) : 'now'}</span><span class="note"></span><span class="sum">${hm(durMs(s))}</span>`;
+        li.innerHTML = `<span class="range">${timeStr(s.start)} – ${s.end ? timeStr(s.end) : 'now'}</span><span class="note"></span>${s.qboId ? '<span class="badge" title="Sent to QuickBooks">QB</span>' : ''}<span class="sum">${hm(durMs(s))}</span>`;
         li.querySelector('.note').textContent = s.note || '';
         li.onclick = () => openSession(s.id);
         ul.appendChild(li);
@@ -182,6 +182,7 @@
     f.taxable.checked = !!p.taxable;
     f.taxCode.value = p.taxCode || localStorage.getItem('timetracker.taxCode') || '';
     $('taxCodeField').hidden = !f.taxable.checked;
+    if (window.CloudUI) CloudUI.fillProjectFields(f, p);
     $('projectDialogTitle').textContent = id ? 'Edit project' : 'New project';
     $('deleteProjectBtn').hidden = !id;
     projectDialog.showModal();
@@ -201,6 +202,7 @@
       taxable: f.taxable.checked,
       taxCode: f.taxable.checked ? f.taxCode.value.trim() : '',
     };
+    if (window.CloudUI) Object.assign(fields, CloudUI.readProjectFields(f));
     if (fields.taxCode) localStorage.setItem('timetracker.taxCode', fields.taxCode);
     if (!fields.name) return;
     if (editingProjectId) Store.updateProject(editingProjectId, fields);
@@ -381,6 +383,14 @@
     localStorage.setItem('timetracker.group', f.group.value);
     download(`QBO_invoice_${safeName(f.number.value.trim())}_${safeName(p.name)}.csv`, rows);
   });
+
+  // Used by cloud-ui.js
+  window.App = {
+    currentProject: () => currentId && Store.project(currentId),
+    weekSessions,
+    weekLabel: () => $('weekLabel').textContent,
+    render: renderAll,
+  };
 
   // ---------- boot ----------
   Store.onChange(renderAll);

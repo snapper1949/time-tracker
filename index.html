@@ -20,6 +20,10 @@
       </header>
       <ul class="project-list" id="projectList"></ul>
       <p class="empty-hint" id="noProjects">No projects yet. Tap + to add one.</p>
+      <footer class="sidebar-foot">
+        <button class="text-btn" id="settingsBtn">Settings</button>
+        <span class="sync-status" id="syncStatus"></span>
+      </footer>
     </aside>
 
     <main class="main" id="main">
@@ -76,8 +80,10 @@
           </table>
           <div class="export-row">
             <button class="text-btn" id="exportTimesheetBtn">Timesheet CSV</button>
-            <button class="primary-btn" id="exportInvoiceBtn">QuickBooks invoice…</button>
+            <button class="text-btn" id="exportInvoiceBtn">Invoice CSV (importer)…</button>
+            <button class="primary-btn" id="sendQboBtn" hidden>Send week to QuickBooks</button>
           </div>
+          <p class="muted export-msg" id="sendQboMsg" hidden></p>
         </div>
       </section>
     </main>
@@ -93,6 +99,11 @@
       <label class="check"><input type="checkbox" name="billable" checked> Billable</label>
       <label class="check"><input type="checkbox" name="taxable"> Taxable (e.g. design, photography)</label>
       <label id="taxCodeField">Sales tax code (as in QuickBooks) <input name="taxCode" autocomplete="off" placeholder="e.g. AZ State tax"></label>
+      <fieldset class="qbo-fields" id="qboProjectFields" hidden>
+        <legend>QuickBooks</legend>
+        <label>Customer <select name="qboCustomer"></select></label>
+        <label>Product / service <select name="qboItem"></select></label>
+      </fieldset>
       <div class="dialog-actions">
         <button type="button" class="text-btn danger" id="deleteProjectBtn" hidden>Delete project</button>
         <span class="spacer"></span>
@@ -156,7 +167,66 @@
     </form>
   </dialog>
 
+  <dialog id="settingsDialog">
+    <form method="dialog" id="settingsForm">
+      <h3>Settings</h3>
+
+      <section class="settings-section">
+        <h4>Sync across devices</h4>
+        <div id="syncOff"><p class="muted">Cloud sync isn’t set up yet. See SETUP.md in the GitHub repo.</p></div>
+        <div id="syncSignedOut" hidden>
+          <p class="muted">Sign in with your email on each device to share the same data.</p>
+          <label>Email <input name="email" type="email" autocomplete="email" inputmode="email"></label>
+          <div id="codeRow" hidden>
+            <label>6-digit code from the email <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label>
+          </div>
+          <p class="form-error" id="authError" hidden></p>
+          <div class="dialog-actions">
+            <span class="spacer"></span>
+            <button type="button" class="primary-btn" id="sendCodeBtn">Email me a code</button>
+            <button type="button" class="primary-btn" id="verifyCodeBtn" hidden>Sign in</button>
+          </div>
+        </div>
+        <div id="syncSignedIn" hidden>
+          <p><span id="syncEmail"></span><br><span class="muted" id="syncDetail"></span></p>
+          <div class="dialog-actions">
+            <button type="button" class="text-btn" id="syncNowBtn">Sync now</button>
+            <span class="spacer"></span>
+            <button type="button" class="text-btn danger" id="signOutBtn">Sign out</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-section" id="qboSection" hidden>
+        <h4>QuickBooks Online</h4>
+        <div id="qboDisconnected">
+          <p class="muted">Connect to send your hours to QuickBooks as billable time.</p>
+          <div class="dialog-actions"><span class="spacer"></span><button type="button" class="primary-btn" id="qboConnectBtn">Connect QuickBooks</button></div>
+        </div>
+        <div id="qboConnected" hidden>
+          <p><span id="qboCompany"></span> <span class="muted" id="qboEnv"></span></p>
+          <label>Time is recorded for (employee or vendor) <select name="qboWorker" id="qboWorker"></select></label>
+          <div class="dialog-actions">
+            <button type="button" class="text-btn" id="qboRefreshBtn">Refresh lists</button>
+            <span class="spacer"></span>
+            <button type="button" class="text-btn danger" id="qboDisconnectBtn">Disconnect</button>
+          </div>
+        </div>
+        <p class="form-error" id="qboError" hidden></p>
+      </section>
+
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button value="close" formnovalidate class="primary-btn">Done</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
   <script src="store.js"></script>
+  <script src="sync.js"></script>
   <script src="app.js"></script>
+  <script src="cloud-ui.js"></script>
 </body>
 </html>
