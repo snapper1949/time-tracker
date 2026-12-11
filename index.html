@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Time Tracker">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <title>Time Tracker</title>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <header class="sidebar-head">
+        <h1>Projects</h1>
+        <button class="icon-btn" id="addProjectBtn" aria-label="New project">+</button>
+      </header>
+      <ul class="project-list" id="projectList"></ul>
+      <p class="empty-hint" id="noProjects">No projects yet. Tap + to add one.</p>
+    </aside>
+
+    <main class="main" id="main">
+      <div class="placeholder" id="placeholder">
+        <p>Select or create a project to start tracking time.</p>
+      </div>
+
+      <section class="project-view" id="projectView" hidden>
+        <header class="project-head">
+          <button class="icon-btn back-btn" id="backBtn" aria-label="Back to projects">‹</button>
+          <div class="project-title">
+            <h2 id="projectName"></h2>
+            <p class="muted" id="projectClient"></p>
+          </div>
+          <button class="text-btn" id="editProjectBtn">Edit</button>
+        </header>
+
+        <div class="timer-card">
+          <div class="timer-display" id="timerDisplay">00:00:00</div>
+          <p class="muted" id="timerSince">Not running</p>
+          <button class="timer-btn" id="timerBtn">Start</button>
+        </div>
+
+        <div class="totals">
+          <div class="total"><span class="label">Today</span><span class="value" id="totalToday">0:00</span></div>
+          <div class="total"><span class="label">This week</span><span class="value" id="totalWeek">0:00</span></div>
+          <div class="total"><span class="label">All time</span><span class="value" id="totalAll">0:00</span></div>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="sessions" role="tab">Sessions</button>
+          <button class="tab" data-tab="week" role="tab">Weekly report</button>
+        </div>
+
+        <div class="tab-panel" id="tab-sessions">
+          <div class="list-head">
+            <h3>Sessions</h3>
+            <button class="text-btn" id="addSessionBtn">+ Add manually</button>
+          </div>
+          <div id="sessionGroups"></div>
+          <p class="empty-hint" id="noSessions">No sessions yet. Press Start, or add one manually.</p>
+        </div>
+
+        <div class="tab-panel" id="tab-week" hidden>
+          <div class="week-nav">
+            <button class="icon-btn" id="prevWeek" aria-label="Previous week">‹</button>
+            <span id="weekLabel"></span>
+            <button class="icon-btn" id="nextWeek" aria-label="Next week">›</button>
+          </div>
+          <table class="week-table">
+            <thead><tr><th>Day</th><th>Sessions</th><th class="num">Hours</th></tr></thead>
+            <tbody id="weekBody"></tbody>
+            <tfoot><tr><th>Total</th><th></th><th class="num" id="weekTotal">0.00</th></tr></tfoot>
+          </table>
+          <div class="export-row">
+            <button class="text-btn" id="exportWeekBtn">Export week for QuickBooks (CSV)</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="projectDialog">
+    <form method="dialog" id="projectForm">
+      <h3 id="projectDialogTitle">New project</h3>
+      <label>Name <input name="name" required autocomplete="off"></label>
+      <label>Client / customer (as in QuickBooks) <input name="client" autocomplete="off"></label>
+      <label>Service item (as in QuickBooks) <input name="service" autocomplete="off" placeholder="e.g. Hours"></label>
+      <label>Hourly rate <input name="rate" type="number" step="0.01" min="0" inputmode="decimal"></label>
+      <label class="check"><input type="checkbox" name="billable" checked> Billable</label>
+      <div class="dialog-actions">
+        <button type="button" class="text-btn danger" id="deleteProjectBtn" hidden>Delete project</button>
+        <span class="spacer"></span>
+        <button value="cancel" formnovalidate class="text-btn">Cancel</button>
+        <button value="save" class="primary-btn">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="sessionDialog">
+    <form method="dialog" id="sessionForm">
+      <h3 id="sessionDialogTitle">Add session</h3>
+      <label>Date <input name="date" type="date" required></label>
+      <div class="row">
+        <label>Start <input name="start" type="time" required></label>
+        <label>Stop <input name="end" type="time" required></label>
+      </div>
+      <label>Note <input name="note" autocomplete="off" placeholder="What did you work on?"></label>
+      <p class="form-error" id="sessionError" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="text-btn danger" id="deleteSessionBtn" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button value="cancel" formnovalidate class="text-btn">Cancel</button>
+        <button value="save" class="primary-btn">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

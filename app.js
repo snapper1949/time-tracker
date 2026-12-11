@@ -1,0 +1,300 @@
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const WEEK_STARTS_MONDAY = true;
+
+  let currentId = null;
+  let weekOffset = 0; // 0 = this week, -1 = last week...
+  let editingSessionId = null;
+  let editingProjectId = null;
+
+  // ---------- time helpers ----------
+  const pad = (n) => String(n).padStart(2, '0');
+  const durMs = (s) => (s.end ? new Date(s.end) : new Date()) - new Date(s.start);
+  const hm = (ms) => {
+    const m = Math.round(ms / 60000);
+    return `${Math.floor(m / 60)}:${pad(m % 60)}`;
+  };
+  const hms = (ms) => {
+    const t = Math.floor(ms / 1000);
+    return `${pad(Math.floor(t / 3600))}:${pad(Math.floor((t % 3600) / 60))}:${pad(t % 60)}`;
+  };
+  const hoursDec = (ms) => (ms / 3600000).toFixed(2);
+  const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const timeStr = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const dayLabel = (key) => {
+    const [y, m, d] = key.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  };
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  function startOfWeek(d) {
+    const s = startOfDay(d);
+    const dow = s.getDay();
+    const back = WEEK_STARTS_MONDAY ? (dow + 6) % 7 : dow;
+    s.setDate(s.getDate() - back);
+    return s;
+  }
+  const sumIn = (sessions, from, to) =>
+    sessions.filter((s) => { const t = new Date(s.start); return t >= from && t < to; })
+      .reduce((a, s) => a + durMs(s), 0);
+
+  // ---------- rendering ----------
+  function renderProjects() {
+    const list = $('projectList');
+    const running = Store.running();
+    const projects = Store.projects();
+    list.innerHTML = '';
+    $('noProjects').hidden = projects.length > 0;
+    projects.forEach((p) => {
+      const li = document.createElement('li');
+      li.className = 'project-item' + (p.id === currentId ? ' active' : '');
+      const total = Store.sessions(p.id).reduce((a, s) => a + durMs(s), 0);
+      li.innerHTML = `<span class="name"></span>${running && running.projectId === p.id ? '<span class="dot" title="Timer running"></span>' : ''}<span class="sum">${hm(total)}</span>`;
+      li.querySelector('.name').textContent = p.name;
+      li.onclick = () => select(p.id);
+      list.appendChild(li);
+    });
+  }
+
+  function renderProject() {
+    const p = currentId && Store.project(currentId);
+    document.body.classList.toggle('show-project', !!p);
+    $('placeholder').hidden = !!p;
+    $('projectView').hidden = !p;
+    if (!p) return;
+
+    $('projectName').textContent = p.name;
+    $('projectClient').textContent = [p.client, p.rate ? `$${Number(p.rate).toFixed(2)}/hr` : ''].filter(Boolean).join(' · ');
+
+    const sessions = Store.sessions(p.id);
+    const today = startOfDay(new Date());
+    const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
+    const wk = startOfWeek(new Date());
+    const wkEnd = new Date(wk); wkEnd.setDate(wk.getDate() + 7);
+    $('totalToday').textContent = hm(sumIn(sessions, today, tomorrow));
+    $('totalWeek').textContent = hm(sumIn(sessions, wk, wkEnd));
+    $('totalAll').textContent = hm(sessions.reduce((a, s) => a + durMs(s), 0));
+
+    renderTimer();
+    renderSessions(sessions);
+    renderWeek(sessions);
+  }
+
+  function renderTimer() {
+    const r = Store.running();
+    const mine = r && r.projectId === currentId;
+    const btn = $('timerBtn');
+    btn.textContent = mine ? 'Stop' : 'Start';
+    btn.classList.toggle('running', !!mine);
+    $('timerDisplay').textContent = mine ? hms(durMs(r)) : '00:00:00';
+    if (mine) $('timerSince').textContent = `Started at ${timeStr(r.start)}`;
+    else if (r) $('timerSince').textContent = `Timer running on ${Store.project(r.projectId)?.name || 'another project'}. Start here to switch.`;
+    else $('timerSince').textContent = 'Not running';
+  }
+
+  function renderSessions(sessions) {
+    const wrap = $('sessionGroups');
+    wrap.innerHTML = '';
+    $('noSessions').hidden = sessions.length > 0;
+    const groups = new Map();
+    sessions.forEach((s) => {
+      const k = dayKey(new Date(s.start));
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(s);
+    });
+    groups.forEach((list, k) => {
+      const total = list.reduce((a, s) => a + durMs(s), 0);
+      const g = document.createElement('div');
+      g.className = 'day-group';
+      g.innerHTML = `<div class="day-head"><span>${dayLabel(k)}</span><span class="sum">${hm(total)}</span></div>`;
+      const ul = document.createElement('ul');
+      ul.className = 'session-list';
+      list.forEach((s) => {
+        const li = document.createElement('li');
+        li.className = 'session' + (s.end ? '' : ' live');
+        li.innerHTML = `<span class="range">${timeStr(s.start)} – ${s.end ? timeStr(s.end) : 'now'}</span><span class="note"></span><span class="sum">${hm(durMs(s))}</span>`;
+        li.querySelector('.note').textContent = s.note || '';
+        li.onclick = () => openSession(s.id);
+        ul.appendChild(li);
+      });
+      g.appendChild(ul);
+      wrap.appendChild(g);
+    });
+  }
+
+  function weekRange() {
+    const from = startOfWeek(new Date());
+    from.setDate(from.getDate() + weekOffset * 7);
+    const to = new Date(from); to.setDate(from.getDate() + 7);
+    return { from, to };
+  }
+
+  function renderWeek(sessions) {
+    const { from, to } = weekRange();
+    const last = new Date(to); last.setDate(to.getDate() - 1);
+    const fmt = (d) => d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    $('weekLabel').textContent = `${fmt(from)} – ${fmt(last)}, ${last.getFullYear()}`;
+    const body = $('weekBody');
+    body.innerHTML = '';
+    let total = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(from); d.setDate(from.getDate() + i);
+      const n = new Date(d); n.setDate(d.getDate() + 1);
+      const list = sessions.filter((s) => { const t = new Date(s.start); return t >= d && t < n; });
+      const ms = list.reduce((a, s) => a + durMs(s), 0);
+      total += ms;
+      const tr = document.createElement('tr');
+      if (!ms) tr.className = 'zero';
+      tr.innerHTML = `<td>${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</td><td>${list.length || ''}</td><td class="num">${hoursDec(ms)}</td>`;
+      body.appendChild(tr);
+    }
+    $('weekTotal').textContent = hoursDec(total);
+  }
+
+  function renderAll() { renderProjects(); renderProject(); }
+
+  // ---------- actions ----------
+  function select(id) {
+    currentId = id;
+    weekOffset = 0;
+    localStorage.setItem('timetracker.current', id || '');
+    renderAll();
+  }
+
+  $('timerBtn').onclick = () => {
+    const r = Store.running();
+    if (r && r.projectId === currentId) Store.stop(r.id);
+    else Store.start(currentId);
+  };
+
+  $('backBtn').onclick = () => select(null);
+
+  // Projects
+  const projectDialog = $('projectDialog');
+  function openProject(id) {
+    editingProjectId = id;
+    const p = id ? Store.project(id) : {};
+    const f = $('projectForm');
+    f.name.value = p.name || '';
+    f.client.value = p.client || '';
+    f.service.value = p.service || '';
+    f.rate.value = p.rate ?? '';
+    f.billable.checked = p.billable !== false;
+    $('projectDialogTitle').textContent = id ? 'Edit project' : 'New project';
+    $('deleteProjectBtn').hidden = !id;
+    projectDialog.showModal();
+  }
+  $('addProjectBtn').onclick = () => openProject(null);
+  $('editProjectBtn').onclick = () => openProject(currentId);
+  projectDialog.addEventListener('close', () => {
+    if (projectDialog.returnValue !== 'save') return;
+    const f = $('projectForm');
+    const fields = {
+      name: f.name.value.trim(),
+      client: f.client.value.trim(),
+      service: f.service.value.trim(),
+      rate: f.rate.value === '' ? null : Number(f.rate.value),
+      billable: f.billable.checked,
+    };
+    if (!fields.name) return;
+    if (editingProjectId) Store.updateProject(editingProjectId, fields);
+    else select(Store.addProject(fields).id);
+  });
+  $('deleteProjectBtn').onclick = () => {
+    const p = Store.project(editingProjectId);
+    if (p && confirm(`Delete "${p.name}" and all its sessions?`)) {
+      Store.deleteProject(p.id);
+      projectDialog.close('deleted');
+      select(null);
+    }
+  };
+
+  // Sessions
+  const sessionDialog = $('sessionDialog');
+  const toTimeInput = (iso) => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  function openSession(id) {
+    editingSessionId = id;
+    const f = $('sessionForm');
+    const s = id ? Store.sessions(currentId).find((x) => x.id === id) : null;
+    const base = s ? new Date(s.start) : new Date();
+    f.date.value = dayKey(base);
+    f.start.value = s ? toTimeInput(s.start) : '';
+    f.end.value = s && s.end ? toTimeInput(s.end) : '';
+    f.end.required = !(s && !s.end);
+    f.note.value = s ? s.note || '' : '';
+    $('sessionDialogTitle').textContent = s ? 'Edit session' : 'Add session';
+    $('deleteSessionBtn').hidden = !s;
+    $('sessionError').hidden = true;
+    sessionDialog.showModal();
+  }
+  $('addSessionBtn').onclick = () => openSession(null);
+  $('sessionForm').addEventListener('submit', (e) => {
+    if (e.submitter && e.submitter.value !== 'save') return;
+    const f = e.target;
+    const [y, m, d] = f.date.value.split('-').map(Number);
+    const at = (t) => { const [h, mi] = t.split(':').map(Number); return new Date(y, m - 1, d, h, mi); };
+    const start = at(f.start.value);
+    let end = f.end.value ? at(f.end.value) : null;
+    if (end && end <= start) end.setDate(end.getDate() + 1); // crossed midnight
+    if (end && end - start > 24 * 3600000) {
+      e.preventDefault();
+      $('sessionError').textContent = 'A session can’t be longer than 24 hours.';
+      $('sessionError').hidden = false;
+      return;
+    }
+    const fields = { start: start.toISOString(), end: end ? end.toISOString() : null, note: f.note.value.trim() };
+    if (editingSessionId) Store.updateSession(editingSessionId, fields);
+    else Store.addSession({ projectId: currentId, ...fields });
+  });
+  $('deleteSessionBtn').onclick = () => {
+    if (confirm('Delete this session?')) {
+      Store.deleteSession(editingSessionId);
+      sessionDialog.close('deleted');
+    }
+  };
+
+  // Tabs and week navigation
+  document.querySelectorAll('.tab').forEach((t) => {
+    t.onclick = () => {
+      document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === t));
+      document.querySelectorAll('.tab-panel').forEach((p) => { p.hidden = p.id !== `tab-${t.dataset.tab}`; });
+    };
+  });
+  $('prevWeek').onclick = () => { weekOffset--; renderProject(); };
+  $('nextWeek').onclick = () => { weekOffset++; renderProject(); };
+
+  // Export (placeholder columns; QuickBooks Online format is finalised in step 3)
+  $('exportWeekBtn').onclick = () => {
+    const p = Store.project(currentId);
+    const { from, to } = weekRange();
+    const rows = Store.sessions(currentId)
+      .filter((s) => s.end && new Date(s.start) >= from && new Date(s.start) < to)
+      .sort((a, b) => a.start.localeCompare(b.start));
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [['Date', 'Customer', 'Service', 'Description', 'Start', 'End', 'Hours', 'Billable', 'Rate']];
+    rows.forEach((s) => {
+      lines.push([
+        dayKey(new Date(s.start)), p.client || p.name, p.service || '', s.note || p.name,
+        toTimeInput(s.start), toTimeInput(s.end), hoursDec(durMs(s)), p.billable === false ? 'No' : 'Yes', p.rate ?? '',
+      ]);
+    });
+    const blob = new Blob([lines.map((r) => r.map(esc).join(',')).join('\r\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${p.name.replace(/[^\w-]+/g, '_')}_${dayKey(from)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
+  // ---------- boot ----------
+  Store.onChange(renderAll);
+  setInterval(() => {
+    if (Store.running()) { renderTimer(); renderProjects(); }
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
+
+  const saved = localStorage.getItem('timetracker.current');
+  if (saved && Store.project(saved) && window.matchMedia('(min-width: 760px)').matches) currentId = saved;
+  renderAll();
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
