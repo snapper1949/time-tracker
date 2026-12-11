@@ -95,6 +95,11 @@
     const wrap = $('sessionGroups');
     wrap.innerHTML = '';
     $('noSessions').hidden = sessions.length > 0;
+    const all = sessions.reduce((a, s) => a + durMs(s), 0);
+    $('sessionsTotal').hidden = !sessions.length;
+    $('sessionsCount').textContent = `${sessions.length} session${sessions.length === 1 ? '' : 's'}`;
+    $('sessionsHours').textContent = `${hoursDec(all)} h`;
+    $('sessionsSum').textContent = hm(all);
     const groups = new Map();
     sessions.forEach((s) => {
       const k = dayKey(new Date(s.start));
