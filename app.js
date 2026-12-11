@@ -63,7 +63,7 @@
     if (!p) return;
 
     $('projectName').textContent = p.name;
-    $('projectClient').textContent = [p.client, p.rate ? `$${Number(p.rate).toFixed(2)}/hr` : ''].filter(Boolean).join(' · ');
+    $('projectClient').textContent = [p.client, p.rate ? `$${Number(p.rate).toFixed(2)}/hr` : '', p.taxable ? 'Taxable' : ''].filter(Boolean).join(' · ');
 
     const sessions = Store.sessions(p.id);
     const today = startOfDay(new Date());
@@ -179,10 +179,14 @@
     f.service.value = p.service || '';
     f.rate.value = p.rate ?? '';
     f.billable.checked = p.billable !== false;
+    f.taxable.checked = !!p.taxable;
+    f.taxCode.value = p.taxCode || localStorage.getItem('timetracker.taxCode') || '';
+    $('taxCodeField').hidden = !f.taxable.checked;
     $('projectDialogTitle').textContent = id ? 'Edit project' : 'New project';
     $('deleteProjectBtn').hidden = !id;
     projectDialog.showModal();
   }
+  $('projectForm').taxable.addEventListener('change', (e) => { $('taxCodeField').hidden = !e.target.checked; });
   $('addProjectBtn').onclick = () => openProject(null);
   $('editProjectBtn').onclick = () => openProject(currentId);
   projectDialog.addEventListener('close', () => {
@@ -194,7 +198,10 @@
       service: f.service.value.trim(),
       rate: f.rate.value === '' ? null : Number(f.rate.value),
       billable: f.billable.checked,
+      taxable: f.taxable.checked,
+      taxCode: f.taxable.checked ? f.taxCode.value.trim() : '',
     };
+    if (fields.taxCode) localStorage.setItem('timetracker.taxCode', fields.taxCode);
     if (!fields.name) return;
     if (editingProjectId) Store.updateProject(editingProjectId, fields);
     else select(Store.addProject(fields).id);
@@ -287,10 +294,10 @@
   $('exportTimesheetBtn').onclick = () => {
     const p = Store.project(currentId);
     const { from } = weekRange();
-    const rows = [['Date', 'Customer', 'Service', 'Description', 'Start', 'End', 'Hours', 'Billable', 'Rate']];
+    const rows = [['Date', 'Customer', 'Service', 'Description', 'Start', 'End', 'Hours', 'Billable', 'Taxable', 'Rate']];
     weekSessions().forEach((s) => rows.push([
       usDate(new Date(s.start)), p.client || p.name, p.service || '', s.note || p.name,
-      toTimeInput(s.start), toTimeInput(s.end), hoursDec(durMs(s)), p.billable === false ? 'No' : 'Yes', p.rate ?? '',
+      toTimeInput(s.start), toTimeInput(s.end), hoursDec(durMs(s)), p.billable === false ? 'No' : 'Yes', p.taxable ? 'Yes' : 'No', p.rate ?? '',
     ]));
     download(`${safeName(p.name)}_timesheet_${dayKey(from)}.csv`, rows);
   };
@@ -337,6 +344,7 @@
     const problems = [];
     if (!ms) problems.push('There are no finished sessions in this week.');
     if (!p.rate) problems.push('Set an hourly rate on this project (Edit) so the invoice has amounts.');
+    if (p.taxable && !p.taxCode) problems.push('This project is taxable: add its sales tax code (Edit) so the importer can apply tax.');
     if (!p.client) problems.push('Tip: set the customer name on this project (Edit) to match QuickBooks exactly.');
     $('invoiceError').textContent = problems.join(' ');
     $('invoiceError').hidden = !problems.length;
@@ -358,13 +366,14 @@
     const terms = Math.max(0, parseInt(f.terms.value, 10) || 0);
     const due = new Date(invDate); due.setDate(invDate.getDate() + terms);
     const rate = Number(p.rate);
-    const rows = [['InvoiceNo', 'Customer', 'InvoiceDate', 'DueDate', 'Terms', 'Memo', 'Item(Product/Service)', 'ItemDescription', 'ItemQuantity', 'ItemRate', 'ItemAmount', 'Service Date']];
+    const rows = [['InvoiceNo', 'Customer', 'InvoiceDate', 'DueDate', 'Terms', 'Memo', 'Item(Product/Service)', 'ItemDescription', 'ItemQuantity', 'ItemRate', 'ItemAmount', 'Service Date', 'Line Item Taxable', 'Sales Tax Code']];
     lines.forEach((l) => {
       const qty = Number(hoursDec(l.ms));
       rows.push([
         f.number.value.trim(), p.client || p.name, usDate(invDate), usDate(due), terms ? `Net ${terms}` : 'Due on receipt',
         `${p.name}: ${$('weekLabel').textContent}`, p.service || 'Hours', l.desc,
         qty.toFixed(2), rate.toFixed(2), (qty * rate).toFixed(2), usDate(l.date),
+        p.taxable ? 'TRUE' : 'FALSE', p.taxable ? p.taxCode || '' : '',
       ]);
     });
     localStorage.setItem('timetracker.lastInvoiceNo', f.number.value.trim());

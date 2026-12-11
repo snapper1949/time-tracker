@@ -91,6 +91,8 @@
       <label>Service item (as in QuickBooks) <input name="service" autocomplete="off" placeholder="e.g. Hours"></label>
       <label>Hourly rate <input name="rate" type="number" step="0.01" min="0" inputmode="decimal"></label>
       <label class="check"><input type="checkbox" name="billable" checked> Billable</label>
+      <label class="check"><input type="checkbox" name="taxable"> Taxable (e.g. design, photography)</label>
+      <label id="taxCodeField">Sales tax code (as in QuickBooks) <input name="taxCode" autocomplete="off" placeholder="e.g. AZ State tax"></label>
       <div class="dialog-actions">
         <button type="button" class="text-btn danger" id="deleteProjectBtn" hidden>Delete project</button>
         <span class="spacer"></span>
@@ -139,12 +141,12 @@
       <p class="form-error" id="invoiceError" hidden></p>
       <details class="help">
         <summary>How to import it</summary>
+        <p>QuickBooks Online’s own invoice import is turned off when sales tax is set up, so use an importer app such as SaaSAnt Transactions:</p>
         <ol>
-          <li>In QuickBooks Online, go to Settings (gear) → Import data → Invoices.</li>
-          <li>Upload this file. Tick “add new customers” if the customer isn’t in QuickBooks yet.</li>
-          <li>Map the columns (they’re named to match), choose MM/DD/YYYY, then Start import.</li>
+          <li>In the importer, choose Invoice as the transaction type and upload this file.</li>
+          <li>Map the columns (they’re named to match). Dates are MM/DD/YYYY.</li>
+          <li>“Line Item Taxable” and “Sales Tax Code” come from the project’s tax settings, so tax is worked out per service.</li>
         </ol>
-        <p>QuickBooks only allows this import when sales tax is <em>not</em> turned on in your company.</p>
       </details>
       <div class="dialog-actions">
         <span class="spacer"></span>
