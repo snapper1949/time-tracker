@@ -51,9 +51,12 @@ jobs:
           QBO_ENV: ${{ vars.QBO_ENV || 'sandbox' }}
           APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
-          supabase secrets set --project-ref "$PROJECT_REF" \
-            QBO_CLIENT_ID="$QBO_CLIENT_ID" QBO_CLIENT_SECRET="$QBO_CLIENT_SECRET" \
-            QBO_ENV="$QBO_ENV" APP_URL="$APP_URL"
+          args=(QBO_ENV="$QBO_ENV" APP_URL="$APP_URL")
+          # QuickBooks keys are optional: sync works without them.
+          if [ -n "$QBO_CLIENT_ID" ] && [ -n "$QBO_CLIENT_SECRET" ]; then
+            args+=(QBO_CLIENT_ID="$QBO_CLIENT_ID" QBO_CLIENT_SECRET="$QBO_CLIENT_SECRET")
+          fi
+          supabase secrets set --project-ref "$PROJECT_REF" "${args[@]}"
 
       - name: Deploy functions
         if: env.SKIP != '1'
