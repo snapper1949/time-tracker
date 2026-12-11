@@ -262,28 +262,116 @@
   $('prevWeek').onclick = () => { weekOffset--; renderProject(); };
   $('nextWeek').onclick = () => { weekOffset++; renderProject(); };
 
-  // Export (placeholder columns; QuickBooks Online format is finalised in step 3)
-  $('exportWeekBtn').onclick = () => {
-    const p = Store.project(currentId);
-    const { from, to } = weekRange();
-    const rows = Store.sessions(currentId)
-      .filter((s) => s.end && new Date(s.start) >= from && new Date(s.start) < to)
-      .sort((a, b) => a.start.localeCompare(b.start));
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const lines = [['Date', 'Customer', 'Service', 'Description', 'Start', 'End', 'Hours', 'Billable', 'Rate']];
-    rows.forEach((s) => {
-      lines.push([
-        dayKey(new Date(s.start)), p.client || p.name, p.service || '', s.note || p.name,
-        toTimeInput(s.start), toTimeInput(s.end), hoursDec(durMs(s)), p.billable === false ? 'No' : 'Yes', p.rate ?? '',
-      ]);
-    });
-    const blob = new Blob([lines.map((r) => r.map(esc).join(',')).join('\r\n')], { type: 'text/csv' });
+  // ---------- export ----------
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const usDate = (d) => `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}`;
+  const safeName = (n) => n.replace(/[^\w-]+/g, '_');
+  function download(name, rows) {
+    const blob = new Blob([rows.map((r) => r.map(esc).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${p.name.replace(/[^\w-]+/g, '_')}_${dayKey(from)}.csv`;
+    a.download = name;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function weekSessions() {
+    const { from, to } = weekRange();
+    return Store.sessions(currentId)
+      .filter((s) => s.end && new Date(s.start) >= from && new Date(s.start) < to)
+      .sort((a, b) => a.start.localeCompare(b.start));
+  }
+
+  // Detailed record of every session (for your files or a third-party importer).
+  $('exportTimesheetBtn').onclick = () => {
+    const p = Store.project(currentId);
+    const { from } = weekRange();
+    const rows = [['Date', 'Customer', 'Service', 'Description', 'Start', 'End', 'Hours', 'Billable', 'Rate']];
+    weekSessions().forEach((s) => rows.push([
+      usDate(new Date(s.start)), p.client || p.name, p.service || '', s.note || p.name,
+      toTimeInput(s.start), toTimeInput(s.end), hoursDec(durMs(s)), p.billable === false ? 'No' : 'Yes', p.rate ?? '',
+    ]));
+    download(`${safeName(p.name)}_timesheet_${dayKey(from)}.csv`, rows);
   };
+
+  // Invoice CSV in the layout QuickBooks Online's "Import data → Invoices" expects.
+  const invoiceDialog = $('invoiceDialog');
+  function invoiceLines(p, group) {
+    const sessions = weekSessions();
+    const lines = [];
+    if (group === 'session') {
+      sessions.forEach((s) => lines.push({
+        date: new Date(s.start),
+        desc: `${s.note || p.name} (${timeStr(s.start)}–${timeStr(s.end)})`,
+        ms: durMs(s),
+      }));
+    } else {
+      const byDay = new Map();
+      sessions.forEach((s) => {
+        const k = dayKey(new Date(s.start));
+        if (!byDay.has(k)) byDay.set(k, { date: startOfDay(new Date(s.start)), notes: [], ms: 0 });
+        const d = byDay.get(k);
+        d.ms += durMs(s);
+        if (s.note && !d.notes.includes(s.note)) d.notes.push(s.note);
+      });
+      byDay.forEach((d) => lines.push({ date: d.date, desc: d.notes.length ? d.notes.join('; ') : p.name, ms: d.ms }));
+    }
+    return lines.filter((l) => l.ms > 0);
+  }
+  function nextInvoiceNo() {
+    const last = localStorage.getItem('timetracker.lastInvoiceNo');
+    if (last && /\d+$/.test(last)) return last.replace(/\d+$/, (n) => String(Number(n) + 1).padStart(n.length, '0'));
+    return '1001';
+  }
+  $('exportInvoiceBtn').onclick = () => {
+    const p = Store.project(currentId);
+    const f = $('invoiceForm');
+    f.number.value = nextInvoiceNo();
+    f.date.value = dayKey(new Date());
+    f.terms.value = localStorage.getItem('timetracker.terms') || '30';
+    f.group.value = localStorage.getItem('timetracker.group') || 'day';
+    const ms = weekSessions().reduce((a, s) => a + durMs(s), 0);
+    const amt = p.rate ? ` · $${(Number(hoursDec(ms)) * p.rate).toFixed(2)}` : '';
+    $('invoiceSummary').textContent = `${p.client || p.name} · ${$('weekLabel').textContent} · ${hoursDec(ms)} h${amt}`;
+    const problems = [];
+    if (!ms) problems.push('There are no finished sessions in this week.');
+    if (!p.rate) problems.push('Set an hourly rate on this project (Edit) so the invoice has amounts.');
+    if (!p.client) problems.push('Tip: set the customer name on this project (Edit) to match QuickBooks exactly.');
+    $('invoiceError').textContent = problems.join(' ');
+    $('invoiceError').hidden = !problems.length;
+    invoiceDialog.showModal();
+  };
+  $('invoiceForm').addEventListener('submit', (e) => {
+    if (e.submitter && e.submitter.value !== 'save') return;
+    const p = Store.project(currentId);
+    const f = e.target;
+    const lines = invoiceLines(p, f.group.value);
+    if (!lines.length || !p.rate) {
+      e.preventDefault();
+      $('invoiceError').textContent = !lines.length ? 'There are no finished sessions in this week.' : 'Set an hourly rate on this project first (Edit).';
+      $('invoiceError').hidden = false;
+      return;
+    }
+    const [y, m, d] = f.date.value.split('-').map(Number);
+    const invDate = new Date(y, m - 1, d);
+    const terms = Math.max(0, parseInt(f.terms.value, 10) || 0);
+    const due = new Date(invDate); due.setDate(invDate.getDate() + terms);
+    const rate = Number(p.rate);
+    const rows = [['InvoiceNo', 'Customer', 'InvoiceDate', 'DueDate', 'Terms', 'Memo', 'Item(Product/Service)', 'ItemDescription', 'ItemQuantity', 'ItemRate', 'ItemAmount', 'Service Date']];
+    lines.forEach((l) => {
+      const qty = Number(hoursDec(l.ms));
+      rows.push([
+        f.number.value.trim(), p.client || p.name, usDate(invDate), usDate(due), terms ? `Net ${terms}` : 'Due on receipt',
+        `${p.name}: ${$('weekLabel').textContent}`, p.service || 'Hours', l.desc,
+        qty.toFixed(2), rate.toFixed(2), (qty * rate).toFixed(2), usDate(l.date),
+      ]);
+    });
+    localStorage.setItem('timetracker.lastInvoiceNo', f.number.value.trim());
+    localStorage.setItem('timetracker.terms', String(terms));
+    localStorage.setItem('timetracker.group', f.group.value);
+    download(`QBO_invoice_${safeName(f.number.value.trim())}_${safeName(p.name)}.csv`, rows);
+  });
 
   // ---------- boot ----------
   Store.onChange(renderAll);

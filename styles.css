@@ -110,7 +110,14 @@ h1, h2, h3 { margin: 0; }
 .week-table tfoot th { border-bottom: none; }
 .week-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .week-table tr.zero td { color: var(--muted); }
-.export-row { text-align: right; margin-top: 12px; }
+.export-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+dialog select {
+  display: block; width: 100%; margin-top: 4px; padding: 9px 10px; font: inherit; font-size: 16px; color: var(--text);
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+}
+.help { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+.help summary { cursor: pointer; color: var(--accent); }
+.help ol { padding-left: 20px; margin: 8px 0; }
 
 /* Dialogs */
 dialog {
@@ -143,3 +150,4 @@ dialog label.check { display: flex; gap: 8px; align-items: center; color: var(--
   .total { padding: 10px 12px; }
   .total .value { font-size: 18px; }
 }
+#invoiceSummary { margin-bottom: 14px; }

@@ -75,7 +75,8 @@
             <tfoot><tr><th>Total</th><th></th><th class="num" id="weekTotal">0.00</th></tr></tfoot>
           </table>
           <div class="export-row">
-            <button class="text-btn" id="exportWeekBtn">Export week for QuickBooks (CSV)</button>
+            <button class="text-btn" id="exportTimesheetBtn">Timesheet CSV</button>
+            <button class="primary-btn" id="exportInvoiceBtn">QuickBooks invoice…</button>
           </div>
         </div>
       </section>
@@ -114,6 +115,41 @@
         <span class="spacer"></span>
         <button value="cancel" formnovalidate class="text-btn">Cancel</button>
         <button value="save" class="primary-btn">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="invoiceDialog">
+    <form method="dialog" id="invoiceForm">
+      <h3>QuickBooks Online invoice</h3>
+      <p class="muted" id="invoiceSummary"></p>
+      <div class="row">
+        <label>Invoice no. <input name="number" required autocomplete="off"></label>
+        <label>Invoice date <input name="date" type="date" required></label>
+      </div>
+      <div class="row">
+        <label>Terms (days) <input name="terms" type="number" min="0" step="1" required inputmode="numeric"></label>
+        <label>Lines
+          <select name="group">
+            <option value="day">One per day</option>
+            <option value="session">One per session</option>
+          </select>
+        </label>
+      </div>
+      <p class="form-error" id="invoiceError" hidden></p>
+      <details class="help">
+        <summary>How to import it</summary>
+        <ol>
+          <li>In QuickBooks Online, go to Settings (gear) → Import data → Invoices.</li>
+          <li>Upload this file. Tick “add new customers” if the customer isn’t in QuickBooks yet.</li>
+          <li>Map the columns (they’re named to match), choose MM/DD/YYYY, then Start import.</li>
+        </ol>
+        <p>QuickBooks only allows this import when sales tax is <em>not</em> turned on in your company.</p>
+      </details>
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button value="cancel" formnovalidate class="text-btn">Cancel</button>
+        <button value="save" class="primary-btn">Download CSV</button>
       </div>
     </form>
   </dialog>
