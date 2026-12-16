@@ -85,6 +85,7 @@
     const btn = $('timerBtn');
     btn.textContent = mine ? 'Stop' : 'Start';
     btn.classList.toggle('running', !!mine);
+    document.querySelector('.timer-card').classList.toggle('live', !!mine);
     $('timerDisplay').textContent = mine ? hms(durMs(r)) : '00:00:00';
     if (mine) $('timerSince').textContent = `Started at ${timeStr(r.start)}`;
     else if (r) $('timerSince').textContent = `Timer running on ${Store.project(r.projectId)?.name || 'another project'}. Start here to switch.`;
@@ -116,8 +117,8 @@
       list.forEach((s) => {
         const li = document.createElement('li');
         li.className = 'session' + (s.end ? '' : ' live');
-        li.innerHTML = `<span class="range">${timeStr(s.start)} – ${s.end ? timeStr(s.end) : 'now'}</span><span class="note"></span>${s.qboId ? '<span class="badge" title="Sent to QuickBooks">QB</span>' : ''}<span class="sum">${hm(durMs(s))}</span>`;
-        li.querySelector('.note').textContent = s.note || '';
+        li.innerHTML = `<div class="line1"><span class="range">${timeStr(s.start)} → ${s.end ? timeStr(s.end) : 'now'}</span>${s.qboId ? '<span class="badge" title="Sent to QuickBooks">QB</span>' : ''}<span class="sum">${hm(durMs(s))}</span></div><div class="note"></div>`;
+        li.querySelector('.note').textContent = s.end ? (s.note || 'No note') : 'Recording…';
         li.onclick = () => openSession(s.id);
         ul.appendChild(li);
       });
@@ -153,6 +154,31 @@
       body.appendChild(tr);
     }
     $('weekTotal').textContent = hoursDec(total);
+    renderDots(sessions, from);
+  }
+
+  // Dot grid: one block per day, one dot per 15 minutes (up to 12 h).
+  function renderDots(sessions, from) {
+    const grid = $('weekDots');
+    const ROWS = 48;
+    let html = '';
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(from); d.setDate(from.getDate() + i);
+      const n = new Date(d); n.setDate(d.getDate() + 1);
+      const ms = sessions.filter((s) => { const t = new Date(s.start); return t >= d && t < n; }).reduce((a, s) => a + durMs(s), 0);
+      const lit = Math.min(ROWS, Math.round(ms / 900000));
+      let col = '';
+      // 6 × 8 block, filled from the bottom row up.
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 6; c++) {
+          const f = (7 - r) * 6 + c;
+          col += `<i class="${f < lit ? (f === lit - 1 ? 'on hot' : 'on') : ''}"></i>`;
+        }
+      }
+      const label = d.toLocaleDateString([], { weekday: 'narrow' });
+      html += `<div class="dot-col" title="${d.toLocaleDateString([], { weekday: 'long' })}: ${hoursDec(ms)} h"><div class="dots">${col}</div><span>${label}</span></div>`;
+    }
+    grid.innerHTML = html;
   }
 
   function renderAll() { renderProjects(); renderProject(); }

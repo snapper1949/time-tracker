@@ -16,6 +16,7 @@
     const st = Sync.status();
     const line = $('syncStatus');
     line.classList.toggle('error', st.state === 'error');
+    line.classList.toggle('idle', st.state === 'off' || st.state === 'signed-out');
     line.textContent = {
       off: 'This device only',
       'signed-out': 'Not syncing',

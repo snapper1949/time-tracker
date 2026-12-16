@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Time Tracker">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#060b14">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
   <title>Time Tracker</title>
@@ -42,15 +42,16 @@
         </header>
 
         <div class="timer-card">
+          <h3 class="panel-title">Current session</h3>
           <div class="timer-display" id="timerDisplay">00:00:00</div>
           <p class="muted" id="timerSince">Not running</p>
           <button class="timer-btn" id="timerBtn">Start</button>
         </div>
 
         <div class="totals">
-          <div class="total"><span class="label">Today</span><span class="value" id="totalToday">0:00</span></div>
-          <div class="total"><span class="label">This week</span><span class="value" id="totalWeek">0:00</span></div>
-          <div class="total"><span class="label">All time</span><span class="value" id="totalAll">0:00</span></div>
+          <div class="total"><span class="label">Today</span><span class="value" id="totalToday">0:00</span><span class="sub">Since midnight</span></div>
+          <div class="total"><span class="label">This week</span><span class="value" id="totalWeek">0:00</span><span class="sub">Mon – Sun</span></div>
+          <div class="total"><span class="label">All time</span><span class="value" id="totalAll">0:00</span><span class="sub">Every session</span></div>
         </div>
 
         <div class="tabs" role="tablist">
@@ -60,7 +61,7 @@
 
         <div class="tab-panel" id="tab-sessions">
           <div class="list-head">
-            <h3>Sessions</h3>
+            <h3 class="panel-title">Session log</h3>
             <button class="text-btn" id="addSessionBtn">+ Add manually</button>
           </div>
           <div id="sessionGroups"></div>
@@ -76,6 +77,11 @@
             <button class="icon-btn" id="prevWeek" aria-label="Previous week">‹</button>
             <span id="weekLabel"></span>
             <button class="icon-btn" id="nextWeek" aria-label="Next week">›</button>
+          </div>
+          <div class="week-graph">
+            <h3 class="panel-title">Activity</h3>
+            <div class="dot-grid" id="weekDots"></div>
+            <p class="sub">Each dot is 15 minutes</p>
           </div>
           <table class="week-table">
             <thead><tr><th>Day</th><th>Sessions</th><th class="num">Hours</th></tr></thead>
