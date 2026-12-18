@@ -53,11 +53,21 @@
     return li;
   }
 
+  let lastListKey = '';
   function renderProjects() {
     const list = $('projectList');
     const running = Store.running();
     const all = Store.projects();
     const q = $('projectSearch').value.trim().toLowerCase();
+    // Skip rebuilding when nothing visible changed, so a click that's in
+    // progress (or a running timer's once-a-second refresh) isn't disrupted.
+    const key = JSON.stringify([
+      q, currentId, running && running.projectId, [...collapsed],
+      Store.folders().map((f) => f.name),
+      all.map((p) => [p.id, p.name, p.client, p.group, hm(Store.sessions(p.id).reduce((a, s) => a + durMs(s), 0))]),
+    ]);
+    if (key === lastListKey && list.childElementCount) return;
+    lastListKey = key;
     const projects = q
       ? all.filter((p) => [p.name, p.client, p.group].some((v) => (v || '').toLowerCase().includes(q)))
       : all;
@@ -134,6 +144,7 @@
     $('totalAll').textContent = hm(sessions.reduce((a, s) => a + durMs(s), 0));
 
     renderTimer();
+    renderNotes(p);
     renderSessions(sessions);
     renderWeek(sessions);
   }
@@ -240,10 +251,45 @@
     grid.innerHTML = html;
   }
 
+  // ---------- notes ----------
+  let notesTimer = null;
+  let notesFor = null;
+  function notesStatus(p) {
+    if (!p.notesUpdatedAt) return '';
+    const d = new Date(p.notesUpdatedAt);
+    const today = dayKey(d) === dayKey(new Date());
+    return `Saved · ${today ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+  }
+  function renderNotes(p) {
+    const ta = $('projectNotes');
+    // Don't overwrite what's being typed; do refresh when switching projects or when another device changed it.
+    if (notesFor !== p.id || (document.activeElement !== ta && !notesTimer)) ta.value = p.notes || '';
+    notesFor = p.id;
+    if (!notesTimer) $('notesStatus').textContent = notesStatus(p);
+  }
+  function saveNotes() {
+    clearTimeout(notesTimer);
+    notesTimer = null;
+    if (!notesFor || !Store.project(notesFor)) return;
+    const value = $('projectNotes').value;
+    if (value !== (Store.project(notesFor).notes || '')) {
+      Store.updateProject(notesFor, { notes: value, notesUpdatedAt: new Date().toISOString() });
+    }
+    $('notesStatus').textContent = notesStatus(Store.project(notesFor));
+  }
+  $('projectNotes').addEventListener('input', () => {
+    $('notesStatus').textContent = 'Editing…';
+    clearTimeout(notesTimer);
+    notesTimer = setTimeout(saveNotes, 600);
+  });
+  $('projectNotes').addEventListener('blur', saveNotes);
+  window.addEventListener('pagehide', saveNotes);
+
   function renderAll() { renderProjects(); renderProject(); }
 
   // ---------- actions ----------
   function select(id) {
+    if (notesTimer) saveNotes();
     currentId = id;
     weekOffset = 0;
     localStorage.setItem('timetracker.current', id || '');

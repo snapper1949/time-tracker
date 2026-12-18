@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Time Tracker">
   <meta name="theme-color" content="#060b14">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261218c">
+  <link rel="stylesheet" href="styles.css?v=20261218d">
   <title>Time Tracker</title>
 </head>
 <body>
@@ -71,6 +71,7 @@
         <div class="tabs" role="tablist">
           <button class="tab active" data-tab="sessions" role="tab">Sessions</button>
           <button class="tab" data-tab="week" role="tab">Weekly report</button>
+          <button class="tab" data-tab="notes" role="tab">Notes</button>
         </div>
 
         <div class="tab-panel" id="tab-sessions">
@@ -84,6 +85,16 @@
             <span><span class="muted" id="sessionsHours"></span> <strong id="sessionsSum"></strong></span>
           </div>
           <p class="empty-hint" id="noSessions">No sessions yet. Press Start, or add one manually.</p>
+        </div>
+
+        <div class="tab-panel" id="tab-notes" hidden>
+          <div class="notes-card">
+            <div class="list-head">
+              <h3 class="panel-title">Project notes</h3>
+              <span class="sub notes-status" id="notesStatus"></span>
+            </div>
+            <textarea id="projectNotes" placeholder="Scope, contacts, rates, to-dos… anything about this project. Saves as you type." spellcheck="true"></textarea>
+          </div>
         </div>
 
         <div class="tab-panel" id="tab-week" hidden>
@@ -263,11 +274,11 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=20261218c"></script>
-  <script src="store.js?v=20261218c"></script>
-  <script src="sync.js?v=20261218c"></script>
-  <script src="app.js?v=20261218c"></script>
-  <script src="cloud-ui.js?v=20261218c"></script>
-  <script src="dnd.js?v=20261218c"></script>
+  <script src="config.js?v=20261218d"></script>
+  <script src="store.js?v=20261218d"></script>
+  <script src="sync.js?v=20261218d"></script>
+  <script src="app.js?v=20261218d"></script>
+  <script src="cloud-ui.js?v=20261218d"></script>
+  <script src="dnd.js?v=20261218d"></script>
 </body>
 </html>
