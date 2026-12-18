@@ -38,22 +38,67 @@
       .reduce((a, s) => a + durMs(s), 0);
 
   // ---------- rendering ----------
+  const NO_GROUP = 'No group';
+  let collapsed = new Set(JSON.parse(localStorage.getItem('timetracker.collapsed') || '[]'));
+  const saveCollapsed = () => localStorage.setItem('timetracker.collapsed', JSON.stringify([...collapsed]));
+
+  function projectRow(p, running) {
+    const li = document.createElement('li');
+    li.className = 'project-item' + (p.id === currentId ? ' active' : '');
+    const total = Store.sessions(p.id).reduce((a, s) => a + durMs(s), 0);
+    li.innerHTML = `<span class="name"></span>${running && running.projectId === p.id ? '<span class="dot" title="Timer running"></span>' : ''}<span class="sum">${hm(total)}</span>`;
+    li.querySelector('.name').textContent = p.name;
+    li.onclick = () => select(p.id);
+    return li;
+  }
+
   function renderProjects() {
     const list = $('projectList');
     const running = Store.running();
-    const projects = Store.projects();
+    const all = Store.projects();
+    const q = $('projectSearch').value.trim().toLowerCase();
+    const projects = q
+      ? all.filter((p) => [p.name, p.client, p.group].some((v) => (v || '').toLowerCase().includes(q)))
+      : all;
     list.innerHTML = '';
-    $('noProjects').hidden = projects.length > 0;
+    $('noProjects').hidden = all.length > 0;
+    $('noMatches').hidden = !(all.length && !projects.length);
+
+    const groups = new Map();
     projects.forEach((p) => {
+      const g = (p.group || '').trim() || NO_GROUP;
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(p);
+    });
+    const anyGroups = all.some((p) => (p.group || '').trim());
+    if (!anyGroups) { projects.forEach((p) => list.appendChild(projectRow(p, running))); return; }
+
+    const names = [...groups.keys()].sort((a, b) => (a === NO_GROUP) - (b === NO_GROUP) || a.localeCompare(b));
+    names.forEach((g) => {
+      const items = groups.get(g);
+      const isOpen = q ? true : !collapsed.has(g); // searching opens every group
       const li = document.createElement('li');
-      li.className = 'project-item' + (p.id === currentId ? ' active' : '');
-      const total = Store.sessions(p.id).reduce((a, s) => a + durMs(s), 0);
-      li.innerHTML = `<span class="name"></span>${running && running.projectId === p.id ? '<span class="dot" title="Timer running"></span>' : ''}<span class="sum">${hm(total)}</span>`;
-      li.querySelector('.name').textContent = p.name;
-      li.onclick = () => select(p.id);
+      li.className = 'group' + (isOpen ? ' open' : '');
+      const total = items.reduce((a, p) => a + Store.sessions(p.id).reduce((x, s) => x + durMs(s), 0), 0);
+      const live = running && items.some((p) => p.id === running.projectId);
+      li.innerHTML = `<button class="group-head" aria-expanded="${isOpen}"><span class="chev">›</span><span class="gname"></span><span class="count">${items.length}</span>${live && !isOpen ? '<span class="dot"></span>' : ''}<span class="sum">${hm(total)}</span></button><ul class="group-list"></ul>`;
+      li.querySelector('.gname').textContent = g;
+      li.querySelector('.group-head').onclick = () => {
+        if (q) return;
+        collapsed.has(g) ? collapsed.delete(g) : collapsed.add(g);
+        saveCollapsed();
+        renderProjects();
+      };
+      const ul = li.querySelector('.group-list');
+      items.forEach((p) => ul.appendChild(projectRow(p, running)));
       list.appendChild(li);
     });
   }
+  $('projectSearch').addEventListener('input', renderProjects);
+  $('projectSearch').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.target.value = ''; renderProjects(); }
+    if (e.key === 'Enter') { const first = $('projectList').querySelector('.project-item'); if (first) first.click(); }
+  });
 
   function renderProject() {
     const p = currentId && Store.project(currentId);
@@ -207,6 +252,9 @@
     const f = $('projectForm');
     f.name.value = p.name || '';
     f.client.value = p.client || '';
+    f.group.value = p.group || '';
+    const groups = [...new Set(Store.projects().map((x) => (x.group || '').trim()).filter(Boolean))].sort();
+    $('groupOptions').innerHTML = groups.map((g) => `<option value="${g.replace(/"/g, '&quot;')}"></option>`).join('');
     f.service.value = p.service || '';
     f.rate.value = p.rate ?? '';
     f.billable.checked = p.billable !== false;
@@ -226,6 +274,7 @@
     const f = $('projectForm');
     const fields = {
       name: f.name.value.trim(),
+      group: f.group.value.trim(),
       client: f.client.value.trim(),
       service: f.service.value.trim(),
       rate: f.rate.value === '' ? null : Number(f.rate.value),

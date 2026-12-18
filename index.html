@@ -18,8 +18,12 @@
         <h1>Projects</h1>
         <button class="icon-btn" id="addProjectBtn" aria-label="New project">+</button>
       </header>
+      <div class="search">
+        <input type="search" id="projectSearch" placeholder="Search projects" autocomplete="off" aria-label="Search projects">
+      </div>
       <ul class="project-list" id="projectList"></ul>
       <p class="empty-hint" id="noProjects">No projects yet. Tap + to add one.</p>
+      <p class="empty-hint" id="noMatches" hidden>No projects match.</p>
       <footer class="sidebar-foot">
         <button class="text-btn" id="settingsBtn">Settings</button>
         <span class="sync-status" id="syncStatus"></span>
@@ -103,6 +107,8 @@
     <form method="dialog" id="projectForm">
       <h3 id="projectDialogTitle">New project</h3>
       <label>Name <input name="name" required autocomplete="off"></label>
+      <label>Group <input name="group" list="groupOptions" autocomplete="off" placeholder="e.g. Photography, Retainers"></label>
+      <datalist id="groupOptions"></datalist>
       <label>Client / customer (as in QuickBooks) <input name="client" autocomplete="off"></label>
       <label>Service item (as in QuickBooks) <input name="service" autocomplete="off" placeholder="e.g. Hours"></label>
       <label>Hourly rate <input name="rate" type="number" step="0.01" min="0" inputmode="decimal"></label>
