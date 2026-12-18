@@ -486,5 +486,5 @@
   if (saved && Store.project(saved) && window.matchMedia('(min-width: 760px)').matches) currentId = saved;
   renderAll();
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 })();
