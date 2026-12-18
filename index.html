@@ -24,6 +24,10 @@
       <ul class="project-list" id="projectList"></ul>
       <p class="empty-hint" id="noProjects">No projects yet. Tap + to add one.</p>
       <p class="empty-hint" id="noMatches" hidden>No projects match.</p>
+      <div class="drop-zones" id="dropZones" hidden>
+        <div class="new-group-zone" id="ungroupZone">Remove from group</div>
+        <div class="new-group-zone" id="newGroupZone">+ Drop here for a new group</div>
+      </div>
       <footer class="sidebar-foot">
         <button class="text-btn" id="settingsBtn">Settings</button>
         <span class="sync-status" id="syncStatus"></span>
@@ -244,5 +248,6 @@
   <script src="sync.js"></script>
   <script src="app.js"></script>
   <script src="cloud-ui.js"></script>
+  <script src="dnd.js"></script>
 </body>
 </html>

@@ -45,10 +45,11 @@
   function projectRow(p, running) {
     const li = document.createElement('li');
     li.className = 'project-item' + (p.id === currentId ? ' active' : '');
+    li.dataset.id = p.id;
     const total = Store.sessions(p.id).reduce((a, s) => a + durMs(s), 0);
     li.innerHTML = `<span class="name"></span>${running && running.projectId === p.id ? '<span class="dot" title="Timer running"></span>' : ''}<span class="sum">${hm(total)}</span>`;
     li.querySelector('.name').textContent = p.name;
-    li.onclick = () => select(p.id);
+    li.onclick = () => { if (!window.__justDragged) select(p.id); };
     return li;
   }
 
@@ -79,12 +80,13 @@
       const isOpen = q ? true : !collapsed.has(g); // searching opens every group
       const li = document.createElement('li');
       li.className = 'group' + (isOpen ? ' open' : '');
+      li.dataset.group = g === NO_GROUP ? '' : g;
       const total = items.reduce((a, p) => a + Store.sessions(p.id).reduce((x, s) => x + durMs(s), 0), 0);
       const live = running && items.some((p) => p.id === running.projectId);
       li.innerHTML = `<button class="group-head" aria-expanded="${isOpen}"><span class="chev">›</span><span class="gname"></span><span class="count">${items.length}</span>${live && !isOpen ? '<span class="dot"></span>' : ''}<span class="sum">${hm(total)}</span></button><ul class="group-list"></ul>`;
       li.querySelector('.gname').textContent = g;
       li.querySelector('.group-head').onclick = () => {
-        if (q) return;
+        if (q || window.__justDragged) return;
         collapsed.has(g) ? collapsed.delete(g) : collapsed.add(g);
         saveCollapsed();
         renderProjects();
@@ -466,6 +468,7 @@
 
   // Used by cloud-ui.js
   window.App = {
+    renderProjects,
     currentProject: () => currentId && Store.project(currentId),
     weekSessions,
     weekLabel: () => $('weekLabel').textContent,
@@ -475,7 +478,7 @@
   // ---------- boot ----------
   Store.onChange(renderAll);
   setInterval(() => {
-    if (Store.running()) { renderTimer(); renderProjects(); }
+    if (Store.running()) { renderTimer(); if (!window.__dragging) renderProjects(); }
   }, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
 

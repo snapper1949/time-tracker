@@ -281,3 +281,22 @@ dialog label.check { display: flex; gap: 8px; align-items: center; color: var(--
 .group .project-item { padding-left: 34px; border-top: 1px solid rgba(120,160,210,.06); }
 .group .project-item:last-child { border-bottom: none; }
 .project-list { overflow-y: auto; }
+
+/* Drag and drop */
+.project-item { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.project-item.holding { background: var(--panel-hi); transition: background .35s; }
+.project-item.drag-source { opacity: .35; }
+body.dragging, body.dragging * { cursor: grabbing !important; }
+.drag-ghost {
+  position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; padding: 8px 14px; border-radius: 999px;
+  background: rgba(18, 32, 53, .95); border: 1px solid rgba(157,124,255,.7); color: var(--text); font-size: 14px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.5), 0 0 18px rgba(157,124,255,.35); white-space: nowrap;
+}
+.group.drop-target { background: rgba(157,124,255,.12); box-shadow: inset 2px 0 0 var(--violet), inset 0 0 0 1px rgba(157,124,255,.45); }
+.group.drop-target .group-head { color: var(--text); }
+.new-group-zone {
+  margin: 10px 14px 0; padding: 14px; text-align: center; font-size: 13px; color: var(--muted);
+  border: 1px dashed rgba(157,124,255,.45); border-radius: 8px;
+}
+.new-group-zone.drop-target { color: var(--text); background: rgba(157,124,255,.12); border-color: var(--violet); }
+.drop-zones .new-group-zone + .new-group-zone { margin-top: 8px; }
