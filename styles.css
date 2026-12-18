@@ -300,3 +300,29 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 }
 .new-group-zone.drop-target { color: var(--text); background: rgba(157,124,255,.12); border-color: var(--violet); }
 .drop-zones .new-group-zone + .new-group-zone { margin-top: 8px; }
+
+/* "+" menu and folders */
+.add-wrap { position: relative; }
+.add-menu {
+  position: absolute; right: 0; top: 40px; z-index: 50; min-width: 180px; padding: 6px;
+  background: var(--panel-solid); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 14px 40px rgba(0,0,0,.55), 0 0 24px rgba(157,124,255,.12);
+}
+.add-menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: none; background: none;
+  border-radius: 6px; text-align: left; font-size: 14px; color: var(--text);
+}
+.add-menu button:hover, .add-menu button:focus-visible { background: var(--panel-hi); outline: none; }
+.add-menu .mi-icon { flex: none; color: var(--cyan); }
+.group { position: relative; }
+.group-head { padding-right: 44px; }
+.folder-more {
+  position: absolute; right: 10px; top: 6px; width: 28px; height: 28px; border: none; background: none; border-radius: 6px;
+  color: var(--muted); font-size: 16px; line-height: 1; opacity: .55;
+}
+.group:hover .folder-more, .folder-more:focus-visible { opacity: 1; }
+.folder-more:hover { background: var(--panel-hi); color: var(--text); }
+@media (hover: none) { .folder-more { opacity: 1; } }
+.group-head .sum { margin-right: 0; }
+.folder-empty { padding: 10px 20px 12px 34px; font-size: 12.5px; color: var(--faint); font-style: italic; }
+.group.drop-target .folder-empty { color: var(--text); }

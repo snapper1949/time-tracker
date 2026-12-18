@@ -96,8 +96,9 @@
     if (!p) return;
     let group = target.group;
     if (target.newGroup) {
-      group = (prompt('Name for the new group:') || '').trim();
+      group = (prompt('Name for the new folder:') || '').trim();
       if (!group) return;
+      Store.addFolder(group);
     }
     if ((p.group || '') !== group) Store.updateProject(id, { group });
   }

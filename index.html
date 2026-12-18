@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Time Tracker">
   <meta name="theme-color" content="#060b14">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261218b">
+  <link rel="stylesheet" href="styles.css?v=20261218c">
   <title>Time Tracker</title>
 </head>
 <body>
@@ -16,7 +16,13 @@
     <aside class="sidebar" id="sidebar">
       <header class="sidebar-head">
         <h1>Projects</h1>
-        <button class="icon-btn" id="addProjectBtn" aria-label="New project">+</button>
+        <div class="add-wrap">
+          <button class="icon-btn" id="addBtn" aria-label="Add" aria-haspopup="menu" aria-expanded="false">+</button>
+          <div class="add-menu" id="addMenu" role="menu" hidden>
+            <button role="menuitem" id="addProjectBtn"><svg class="mi-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/></svg>New project</button>
+            <button role="menuitem" id="addFolderBtn"><svg class="mi-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.4l2 2.2h8.6A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>New folder</button>
+          </div>
+        </div>
       </header>
       <div class="search">
         <input type="search" id="projectSearch" placeholder="Search projects" autocomplete="off" aria-label="Search projects">
@@ -25,8 +31,8 @@
       <p class="empty-hint" id="noProjects">No projects yet. Tap + to add one.</p>
       <p class="empty-hint" id="noMatches" hidden>No projects match.</p>
       <div class="drop-zones" id="dropZones" hidden>
-        <div class="new-group-zone" id="ungroupZone">Remove from group</div>
-        <div class="new-group-zone" id="newGroupZone">+ Drop here for a new group</div>
+        <div class="new-group-zone" id="ungroupZone">Remove from folder</div>
+        <div class="new-group-zone" id="newGroupZone">+ Drop here for a new folder</div>
       </div>
       <footer class="sidebar-foot">
         <button class="text-btn" id="settingsBtn">Settings</button>
@@ -111,7 +117,7 @@
     <form method="dialog" id="projectForm">
       <h3 id="projectDialogTitle">New project</h3>
       <label>Name <input name="name" required autocomplete="off"></label>
-      <label>Group <input name="group" list="groupOptions" autocomplete="off" placeholder="e.g. Photography, Retainers"></label>
+      <label>Folder <input name="group" list="groupOptions" autocomplete="off" placeholder="e.g. Photography, Retainers"></label>
       <datalist id="groupOptions"></datalist>
       <label>Client / customer (as in QuickBooks) <input name="client" autocomplete="off"></label>
       <label>Service item (as in QuickBooks) <input name="service" autocomplete="off" placeholder="e.g. Hours"></label>
@@ -126,6 +132,20 @@
       </fieldset>
       <div class="dialog-actions">
         <button type="button" class="text-btn danger" id="deleteProjectBtn" hidden>Delete project</button>
+        <span class="spacer"></span>
+        <button value="cancel" formnovalidate class="text-btn">Cancel</button>
+        <button value="save" class="primary-btn">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="folderDialog">
+    <form method="dialog" id="folderForm">
+      <h3 id="folderDialogTitle">New folder</h3>
+      <label>Name <input name="name" required autocomplete="off" placeholder="e.g. Photography"></label>
+      <p class="form-error" id="folderError" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="text-btn danger" id="deleteFolderBtn" hidden>Delete folder</button>
         <span class="spacer"></span>
         <button value="cancel" formnovalidate class="text-btn">Cancel</button>
         <button value="save" class="primary-btn">Save</button>
@@ -243,11 +263,11 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=20261218b"></script>
-  <script src="store.js?v=20261218b"></script>
-  <script src="sync.js?v=20261218b"></script>
-  <script src="app.js?v=20261218b"></script>
-  <script src="cloud-ui.js?v=20261218b"></script>
-  <script src="dnd.js?v=20261218b"></script>
+  <script src="config.js?v=20261218c"></script>
+  <script src="store.js?v=20261218c"></script>
+  <script src="sync.js?v=20261218c"></script>
+  <script src="app.js?v=20261218c"></script>
+  <script src="cloud-ui.js?v=20261218c"></script>
+  <script src="dnd.js?v=20261218c"></script>
 </body>
 </html>

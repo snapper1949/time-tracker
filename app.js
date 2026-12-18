@@ -38,7 +38,7 @@
       .reduce((a, s) => a + durMs(s), 0);
 
   // ---------- rendering ----------
-  const NO_GROUP = 'No group';
+  const NO_GROUP = 'No folder';
   let collapsed = new Set(JSON.parse(localStorage.getItem('timetracker.collapsed') || '[]'));
   const saveCollapsed = () => localStorage.setItem('timetracker.collapsed', JSON.stringify([...collapsed]));
 
@@ -66,12 +66,15 @@
     $('noMatches').hidden = !(all.length && !projects.length);
 
     const groups = new Map();
+    const folderNames = Store.folders().map((f) => f.name);
+    // Empty folders are listed too, except while searching.
+    if (!q) folderNames.forEach((n) => groups.set(n, []));
     projects.forEach((p) => {
       const g = (p.group || '').trim() || NO_GROUP;
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(p);
     });
-    const anyGroups = all.some((p) => (p.group || '').trim());
+    const anyGroups = folderNames.length || all.some((p) => (p.group || '').trim());
     if (!anyGroups) { projects.forEach((p) => list.appendChild(projectRow(p, running))); return; }
 
     const names = [...groups.keys()].sort((a, b) => (a === NO_GROUP) - (b === NO_GROUP) || a.localeCompare(b));
@@ -85,6 +88,14 @@
       const live = running && items.some((p) => p.id === running.projectId);
       li.innerHTML = `<button class="group-head" aria-expanded="${isOpen}"><span class="chev">›</span><span class="gname"></span><span class="count">${items.length}</span>${live && !isOpen ? '<span class="dot"></span>' : ''}<span class="sum">${hm(total)}</span></button><ul class="group-list"></ul>`;
       li.querySelector('.gname').textContent = g;
+      if (g !== NO_GROUP) {
+        const more = document.createElement('button');
+        more.className = 'folder-more';
+        more.setAttribute('aria-label', `Edit folder ${g}`);
+        more.textContent = '⋯';
+        more.onclick = (e) => { e.stopPropagation(); openFolder(g); };
+        li.querySelector('.group-head').after(more);
+      }
       li.querySelector('.group-head').onclick = () => {
         if (q || window.__justDragged) return;
         collapsed.has(g) ? collapsed.delete(g) : collapsed.add(g);
@@ -93,6 +104,7 @@
       };
       const ul = li.querySelector('.group-list');
       items.forEach((p) => ul.appendChild(projectRow(p, running)));
+      if (!items.length) ul.innerHTML = '<li class="folder-empty">Empty. Drag projects here.</li>';
       list.appendChild(li);
     });
   }
@@ -255,7 +267,7 @@
     f.name.value = p.name || '';
     f.client.value = p.client || '';
     f.group.value = p.group || '';
-    const groups = [...new Set(Store.projects().map((x) => (x.group || '').trim()).filter(Boolean))].sort();
+    const groups = [...new Set([...Store.folders().map((x) => x.name), ...Store.projects().map((x) => (x.group || '').trim())].filter(Boolean))].sort();
     $('groupOptions').innerHTML = groups.map((g) => `<option value="${g.replace(/"/g, '&quot;')}"></option>`).join('');
     f.service.value = p.service || '';
     f.rate.value = p.rate ?? '';
@@ -269,7 +281,47 @@
     projectDialog.showModal();
   }
   $('projectForm').taxable.addEventListener('change', (e) => { $('taxCodeField').hidden = !e.target.checked; });
-  $('addProjectBtn').onclick = () => openProject(null);
+  // "+" menu
+  const addMenu = $('addMenu');
+  const setMenu = (open) => { addMenu.hidden = !open; $('addBtn').setAttribute('aria-expanded', String(open)); };
+  $('addBtn').onclick = (e) => { e.stopPropagation(); setMenu(addMenu.hidden); };
+  document.addEventListener('click', (e) => { if (!addMenu.hidden && !e.target.closest('.add-wrap')) setMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+  $('addProjectBtn').onclick = () => { setMenu(false); openProject(null); };
+  $('addFolderBtn').onclick = () => { setMenu(false); openFolder(null); };
+
+  // Folders
+  const folderDialog = $('folderDialog');
+  let editingFolder = null;
+  function openFolder(name) {
+    editingFolder = name;
+    const f = $('folderForm');
+    f.name.value = name || '';
+    $('folderDialogTitle').textContent = name ? 'Edit folder' : 'New folder';
+    $('deleteFolderBtn').hidden = !name;
+    $('folderError').hidden = true;
+    folderDialog.showModal();
+  }
+  window.openFolder = openFolder;
+  $('folderForm').addEventListener('submit', (e) => {
+    if (e.submitter && e.submitter.value !== 'save') return;
+    const name = e.target.name.value.trim();
+    const clash = name !== editingFolder && name.toLowerCase() !== NO_GROUP.toLowerCase() &&
+      Store.folders().some((f) => f.name.toLowerCase() === name.toLowerCase());
+    if (!name || clash || name.toLowerCase() === NO_GROUP.toLowerCase()) {
+      e.preventDefault();
+      $('folderError').textContent = !name ? 'Enter a name.' : 'There’s already a folder with that name.';
+      $('folderError').hidden = false;
+      return;
+    }
+    if (editingFolder) Store.renameFolder(editingFolder, name);
+    else { Store.addFolder(name); collapsed.delete(name); saveCollapsed(); }
+  });
+  $('deleteFolderBtn').onclick = () => {
+    const n = Store.projects().filter((p) => p.group === editingFolder).length;
+    const msg = n ? `Delete the folder "${editingFolder}"? Its ${n} project${n > 1 ? 's' : ''} will move to No folder.` : `Delete the folder "${editingFolder}"?`;
+    if (confirm(msg)) { Store.deleteFolder(editingFolder); folderDialog.close('deleted'); }
+  };
   $('editProjectBtn').onclick = () => openProject(currentId);
   projectDialog.addEventListener('close', () => {
     if (projectDialog.returnValue !== 'save') return;
@@ -287,6 +339,7 @@
     if (window.CloudUI) Object.assign(fields, CloudUI.readProjectFields(f));
     if (fields.taxCode) localStorage.setItem('timetracker.taxCode', fields.taxCode);
     if (!fields.name) return;
+    if (fields.group) Store.addFolder(fields.group);
     if (editingProjectId) Store.updateProject(editingProjectId, fields);
     else select(Store.addProject(fields).id);
   });

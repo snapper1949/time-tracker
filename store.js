@@ -5,14 +5,14 @@
   const KEY = 'timetracker.v1';
   const DIRTY_KEY = 'timetracker.dirty';
 
-  const empty = () => ({ projects: [], sessions: [] });
+  const empty = () => ({ projects: [], sessions: [], folders: [] });
 
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
       if (!raw) return empty();
       const data = JSON.parse(raw);
-      return { projects: data.projects || [], sessions: data.sessions || [] };
+      return { projects: data.projects || [], sessions: data.sessions || [], folders: data.folders || [] };
     } catch (e) {
       console.error('Could not read saved data', e);
       return empty();
@@ -57,12 +57,14 @@
       const out = [];
       data.projects.forEach((p) => dirty.has(p.id) && out.push({ kind: 'project', rec: p }));
       data.sessions.forEach((s) => dirty.has(s.id) && out.push({ kind: 'session', rec: s }));
+      data.folders.forEach((f) => dirty.has(f.id) && out.push({ kind: 'folder', rec: f }));
       return out;
     },
     allRecords() {
       return [
         ...data.projects.map((rec) => ({ kind: 'project', rec })),
         ...data.sessions.map((rec) => ({ kind: 'session', rec })),
+        ...data.folders.map((rec) => ({ kind: 'folder', rec })),
       ];
     },
     markClean(ids) {
@@ -77,7 +79,7 @@
     applyRemote(rows) {
       let changed = false;
       rows.forEach(({ kind, data: rec }) => {
-        const list = kind === 'project' ? data.projects : data.sessions;
+        const list = kind === 'project' ? data.projects : kind === 'folder' ? data.folders : data.sessions;
         const i = list.findIndex((x) => x.id === rec.id);
         if (i === -1) { list.push(rec); changed = true; }
         else if ((rec.updatedAt || '') > (list[i].updatedAt || '')) {
@@ -100,6 +102,49 @@
       return data.projects.filter((p) => !p.deletedAt).sort((a, b) => a.name.localeCompare(b.name));
     },
     project(id) { return data.projects.find((p) => p.id === id && !p.deletedAt); },
+
+    // Folders: named groups for projects. A project stores its folder's name in
+    // `group`; folder records let a folder exist while it's empty.
+    folders() {
+      return data.folders.filter((f) => !f.deletedAt).sort((a, b) => a.name.localeCompare(b.name));
+    },
+    addFolder(name) {
+      name = name.trim();
+      const existing = this.folders().find((f) => f.name.toLowerCase() === name.toLowerCase());
+      if (existing) return existing;
+      const f = { id: uid(), name, createdAt: now(), updatedAt: now() };
+      data.folders.push(f);
+      save(f);
+      return f;
+    },
+    renameFolder(oldName, name) {
+      name = name.trim();
+      if (!name || name === oldName) return;
+      const t = now();
+      let f = data.folders.find((x) => x.name === oldName && !x.deletedAt);
+      if (f) { Object.assign(f, { name, updatedAt: t }); dirty.add(f.id); }
+      else this.addFolder(name);
+      data.projects.filter((p) => p.group === oldName && !p.deletedAt).forEach((p) => {
+        Object.assign(p, { group: name, updatedAt: t });
+        dirty.add(p.id);
+      });
+      save(f || data.folders[data.folders.length - 1]);
+    },
+    deleteFolder(name) {
+      // Projects inside move to "No folder"; nothing else is deleted.
+      const t = now();
+      data.folders.filter((x) => x.name === name && !x.deletedAt).forEach((f) => {
+        Object.assign(f, { deletedAt: t, updatedAt: t });
+        dirty.add(f.id);
+      });
+      data.projects.filter((p) => p.group === name && !p.deletedAt).forEach((p) => {
+        Object.assign(p, { group: '', updatedAt: t });
+        dirty.add(p.id);
+      });
+      saveDirty();
+      save();
+      changeListeners.forEach((fn) => fn());
+    },
 
     addProject(fields) {
       const p = { id: uid(), createdAt: now(), updatedAt: now(), billable: true, ...fields };
