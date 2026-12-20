@@ -565,6 +565,50 @@
     download(`QBO_invoice_${safeName(f.number.value.trim())}_${safeName(p.name)}.csv`, rows);
   });
 
+  // Full-fidelity backup and restore (CSV exports above are report-only).
+  $('exportBackupBtn').onclick = () => {
+    const backup = Store.exportBackup();
+    const stamp = dayKey(new Date());
+    const blob = new Blob([JSON.stringify(backup, null, 2) + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `time-tracker-backup-${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $('backupStatus').textContent = 'Backup downloaded. Save a copy somewhere safe.';
+  };
+  $('importBackupBtn').onclick = () => $('backupFile').click();
+  $('backupFile').addEventListener('change', async (event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+      $('backupStatus').textContent = 'That backup file is too large to import.';
+      return;
+    }
+    try {
+      const backup = JSON.parse(await file.text());
+      const projects = backup && backup.data && Array.isArray(backup.data.projects) ? backup.data.projects.length : 0;
+      const sessions = backup && backup.data && Array.isArray(backup.data.sessions) ? backup.data.sessions.length : 0;
+      const folders = backup && backup.data && Array.isArray(backup.data.folders) ? backup.data.folders.length : 0;
+      const syncConfigured = window.Sync && window.Sync.enabled;
+      const syncSignedIn = syncConfigured && window.Sync.status().email;
+      const syncNote = syncSignedIn
+        ? '\n\nSync is currently signed in. The cloud may merge records back after restore; sign out first if you need a clean local restore.'
+        : '';
+      if (!window.confirm(`Restore ${projects} projects, ${folders} folders, and ${sessions} sessions from this backup? This replaces the data stored in this browser.${syncNote}`)) return;
+      Store.importBackup(backup);
+      $('backupStatus').textContent = `Restored ${projects} projects, ${folders} folders, and ${sessions} sessions.`;
+    } catch (error) {
+      $('backupStatus').textContent = error instanceof SyntaxError
+        ? 'Could not read that file as JSON.'
+        : (error.message || 'Could not restore this backup.');
+    }
+  });
+
   // Used by cloud-ui.js
   window.App = {
     renderProjects,
