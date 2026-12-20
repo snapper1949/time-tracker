@@ -95,7 +95,37 @@
       }
       return changed;
     },
-    replaceAll() { data = empty(); dirty = new Set(); saveDirty(); save(); },
+    exportBackup() {
+      return {
+        app: 'Time Tracker',
+        format: 'time-tracker-backup',
+        version: 1,
+        exportedAt: now(),
+        data: JSON.parse(JSON.stringify(data)),
+      };
+    },
+    importBackup(backup) {
+      if (!backup || backup.format !== 'time-tracker-backup' || backup.version !== 1 ||
+          !backup.data || !Array.isArray(backup.data.projects) ||
+          !Array.isArray(backup.data.sessions) || !Array.isArray(backup.data.folders)) {
+        throw new Error('This file is not a supported Time Tracker backup.');
+      }
+      const validRecord = (rec) => rec && typeof rec === 'object' && typeof rec.id === 'string' && rec.id;
+      if (![...backup.data.projects, ...backup.data.sessions, ...backup.data.folders].every(validRecord)) {
+        throw new Error('The backup contains an invalid record.');
+      }
+      if (!backup.data.projects.every((p) => typeof p.name === 'string') ||
+          !backup.data.sessions.every((s) => typeof s.projectId === 'string' && typeof s.start === 'string') ||
+          !backup.data.folders.every((f) => typeof f.name === 'string')) {
+        throw new Error('The backup is missing required project, session, or folder details.');
+      }
+      data = JSON.parse(JSON.stringify(backup.data));
+      dirty = new Set();
+      this.allRecords().forEach(({ rec }) => dirty.add(rec.id));
+      saveDirty();
+      save();
+      changeListeners.forEach((fn) => fn());
+    },
 
 
     projects() {
