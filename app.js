@@ -566,6 +566,7 @@
   });
 
   // Full-fidelity backup and restore (CSV exports above are report-only).
+  $('quickBackupBtn').onclick = () => $('exportBackupBtn').click();
   $('exportBackupBtn').onclick = () => {
     const backup = Store.exportBackup();
     const stamp = dayKey(new Date());
